@@ -23,6 +23,9 @@ services:
       # persist just your saved flows (overrides the workflows/ in default):
       - c:/home/user/comfyui/flows:/app/ComfyUI/user/default/workflows:rw
     
+      # persist your custom nodes
+      - c:/home/user/comfyui/custom_nodes:/app/ComfyUI/custom_nodes:rw
+
     runtime: nvidia
     environment:
       - NVIDIA_VISIBLE_DEVICES=all

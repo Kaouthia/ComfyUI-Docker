@@ -4,14 +4,18 @@
 # http://www.johnaldred.com
 # http://github.com/kaouthia
 
+# Updated to include venv and more persistence
+# https://github.com/MatthewJSalerno
+
 set -e
 
-# --- Force ComfyUI-Manager config (uv off, no file logging, safe DB) ---
-# Make sure user dirs exist and are writable (handles Windows bind mounts)
-mkdir -p /app/ComfyUI/user /app/ComfyUI/user/default
-chown -R "$(id -u)":"$(id -g)" /app/ComfyUI/user || true
-chmod -R u+rwX /app/ComfyUI/user || true
+# --- Upgade PIP
+pip install --upgrade pip
 
+# --- Fix ownership on bind-mounted volumes (host-created dirs often end up root:root) ---
+mkdir -p /app/ComfyUI/user /app/ComfyUI/user/default
+
+# --- Force ComfyUI-Manager config (uv off, no file logging, safe DB) ---
 CFG_DIR="/app/ComfyUI/user/default/ComfyUI-Manager"
 CFG_FILE="$CFG_DIR/config.ini"
 DB_DIR="$CFG_DIR"
@@ -21,8 +25,8 @@ SQLITE_URL="sqlite:////${DB_PATH}"
 mkdir -p "$CFG_DIR"
 
 if [ ! -f "$CFG_FILE" ]; then
-  echo "↳ Creating ComfyUI-Manager config.ini (uv OFF, no file logging, DB cache)"
-  cat > "$CFG_FILE" <<EOF
+echo "↳ Creating ComfyUI-Manager config.ini (uv OFF, no file logging, DB cache)"
+cat > "$CFG_FILE" <<EOF
 [default]
 use_uv = False
 file_logging = False
@@ -30,29 +34,24 @@ db_mode = cache
 database_url = ${SQLITE_URL}
 EOF
 else
-  echo "↳ Updating ComfyUI-Manager config.ini (uv OFF, no file logging, DB cache)"
-  # use_uv = False
-  grep -q '^use_uv' "$CFG_FILE" \
+echo "↳ Updating ComfyUI-Manager config.ini (uv OFF, no file logging, DB cache)"
+grep -q '^use_uv' "$CFG_FILE" \
     && sed -i 's/^use_uv.*/use_uv = False/' "$CFG_FILE" \
-    || printf '\nuse_uv = False\n' >> "$CFG_FILE"
+|| printf '\nuse_uv = False\n' >> "$CFG_FILE"
 
-  # file_logging = False (and drop any existing log_path line)
-  grep -q '^file_logging' "$CFG_FILE" \
+grep -q '^file_logging' "$CFG_FILE" \
     && sed -i 's/^file_logging.*/file_logging = False/' "$CFG_FILE" \
-    || printf '\nfile_logging = False\n' >> "$CFG_FILE"
-  sed -i '/^log_path[[:space:]=]/d' "$CFG_FILE" || true
+|| printf '\nfile_logging = False\n' >> "$CFG_FILE"
+sed -i '/^log_path[[:space:]=]/d' "$CFG_FILE" || true
 
-  # db_mode = cache (prevents file DB usage)
-  grep -q '^db_mode' "$CFG_FILE" \
+grep -q '^db_mode' "$CFG_FILE" \
     && sed -i 's/^db_mode.*/db_mode = cache/' "$CFG_FILE" \
-    || printf '\ndb_mode = cache\n' >> "$CFG_FILE"
+|| printf '\ndb_mode = cache\n' >> "$CFG_FILE"
 
-  # Provide a safe DB URL anyway (future-proof if Manager flips off cache)
-  grep -q '^database_url' "$CFG_FILE" \
+grep -q '^database_url' "$CFG_FILE" \
     && sed -i "s|^database_url.*|database_url = ${SQLITE_URL}|" "$CFG_FILE" \
-    || printf "database_url = ${SQLITE_URL}\n" >> "$CFG_FILE"
+|| printf "database_url = ${SQLITE_URL}\n" >> "$CFG_FILE"
 fi
-
 
 # --- Prepare custom nodes ---
 CN_DIR=/app/ComfyUI/custom_nodes
@@ -68,33 +67,44 @@ declare -A REPOS=(
 )
 
 if [ ! -f "$INIT_MARKER" ]; then
-  echo "↳ First run: initializing custom_nodes…"
-  mkdir -p "$CN_DIR"
-  for name in "${!REPOS[@]}"; do
-    url="${REPOS[$name]}"
-    target="$CN_DIR/$name"
-    if [ -d "$target" ]; then
-      echo "  ↳ $name already exists, skipping clone"
-    else
-      echo "  ↳ Cloning $name"
-      git clone --depth 1 "$url" "$target"
-    fi
-  done
-
-  echo "↳ Installing/upgrading dependencies…"
-  for dir in "$CN_DIR"/*/; do
-    req="$dir/requirements.txt"
-    if [ -f "$req" ]; then
-      echo "  ↳ pip install --upgrade -r $req"
-      python -m pip install --no-cache-dir --upgrade -r "$req"
-    fi
-  done
-
-  # Create marker file
-  touch "$INIT_MARKER"
+echo "↳ First run: cloning default custom_nodes…"
+mkdir -p "$CN_DIR"
+# $CN_DIR was just created by root — hand it to appuser BEFORE any gosu-appuser
+# write (git clone below) touches it, or those clones fail with Permission denied.
+chown -R "${APPUSER_UID}:${APPUSER_GID}" "$CN_DIR"
+for name in "${!REPOS[@]}"; do
+url="${REPOS[$name]}"
+target="$CN_DIR/$name"
+if [ -d "$target" ]; then
+echo "  ↳ $name already exists, skipping clone"
 else
-  echo "↳ Custom nodes already initialized, skipping clone and dependency installation."
+echo "  ↳ Cloning $name"
+gosu "${APPUSER_UID}:${APPUSER_GID}" git clone --depth 1 "$url" "$target"
+fi
+done
+
+touch "$INIT_MARKER"
+chown "${APPUSER_UID}:${APPUSER_GID}" "$INIT_MARKER"
+else
+echo "↳ Custom nodes already initialized, skipping default clone."
 fi
 
-echo "↳ Launching ComfyUI"
-exec "$@"
+# Always (re)install dependencies for whatever is actually in custom_nodes —
+# covers nodes added later via ComfyUI-Manager or manual clone. No --upgrade:
+# this only fills in what's MISSING, so it can't silently bump torch/nccl/cublas
+# versions out from under a working install on a routine restart.
+echo "↳ Checking custom_nodes dependencies…"
+for dir in "$CN_DIR"/*/; do
+req="$dir/requirements.txt"
+if [ -f "$req" ]; then
+echo "  ↳ pip install -r $req"
+gosu "${APPUSER_UID}:${APPUSER_GID}" "$VENV/bin/python" -m pip install --no-cache-dir -r "$req"
+fi
+done
+
+chown -R "${APPUSER_UID}:${APPUSER_GID}" "$CN_DIR"
+chown -R "${APPUSER_UID}:${APPUSER_GID}" "$CFG_DIR"
+chown -R "${APPUSER_UID}:${APPUSER_GID}" /app/ComfyUI/user /app/ComfyUI/custom_nodes /app/ComfyUI/output /home/appuser
+
+echo "↳ Launching ComfyUI as UID:GID ${APPUSER_UID}:${APPUSER_GID}"
+exec gosu "${APPUSER_UID}:${APPUSER_GID}" "$@"
