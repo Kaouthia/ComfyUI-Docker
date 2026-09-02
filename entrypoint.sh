@@ -30,6 +30,8 @@ use_uv = False
 file_logging = False
 db_mode = cache
 database_url = ${SQLITE_URL}
+security_level = normal
+network_mode = personal_cloud
 EOF
 else
 echo "↳ Updating ComfyUI-Manager config.ini (uv OFF, no file logging, DB cache)"
@@ -49,6 +51,14 @@ grep -q '^db_mode' "$CFG_FILE" \
 grep -q '^database_url' "$CFG_FILE" \
     && sed -i "s|^database_url.*|database_url = ${SQLITE_URL}|" "$CFG_FILE" \
 || printf "database_url = ${SQLITE_URL}\n" >> "$CFG_FILE"
+
+grep -q '^security_level' "$CFG_FILE" \
+    && sed -i 's/^security_level.*/security_level = normal/' "$CFG_FILE" \
+|| printf '\nsecurity_level = normal\n' >> "$CFG_FILE"
+ 
+grep -q '^network_mode' "$CFG_FILE" \
+    && sed -i 's/^network_mode.*/network_mode = personal_cloud/' "$CFG_FILE" \
+|| printf '\nnetwork_mode = personal_cloud\n' >> "$CFG_FILE"
 fi
 
 # --- Prepare custom nodes ---
