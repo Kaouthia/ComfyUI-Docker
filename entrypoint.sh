@@ -4,13 +4,11 @@
 # http://www.johnaldred.com
 # http://github.com/kaouthia
 
-# Updated to include venv and more persistence
-# https://github.com/MatthewJSalerno
-
 set -e
 
 # --- Upgade PIP
 pip install --upgrade pip
+pip install --upgrade sageattention onnx nvidia-ml-py setuptools wheel
 
 # --- Fix ownership on bind-mounted volumes (host-created dirs often end up root:root) ---
 mkdir -p /app/ComfyUI/user /app/ComfyUI/user/default
@@ -58,12 +56,12 @@ CN_DIR=/app/ComfyUI/custom_nodes
 INIT_MARKER="$CN_DIR/.custom_nodes_initialized"
 
 declare -A REPOS=(
-  ["ComfyUI-Manager"]="https://github.com/ltdrdata/ComfyUI-Manager.git"
   ["ComfyUI_essentials"]="https://github.com/cubiq/ComfyUI_essentials.git"
   ["ComfyUI-Crystools"]="https://github.com/crystian/ComfyUI-Crystools.git"
   ["rgthree-comfy"]="https://github.com/rgthree/rgthree-comfy.git"
   ["ComfyUI-KJNodes"]="https://github.com/kijai/ComfyUI-KJNodes.git"
   ["ComfyUI_UltimateSDUpscale"]="https://github.com/ssitu/ComfyUI_UltimateSDUpscale.git"
+  ["ComfyUI-GGUF"]="https://github.com/city96/ComfyUI-GGUF.git"
 )
 
 if [ ! -f "$INIT_MARKER" ]; then
@@ -105,6 +103,9 @@ done
 chown -R "${APPUSER_UID}:${APPUSER_GID}" "$CN_DIR"
 chown -R "${APPUSER_UID}:${APPUSER_GID}" "$CFG_DIR"
 chown -R "${APPUSER_UID}:${APPUSER_GID}" /app/ComfyUI/user /app/ComfyUI/custom_nodes /app/ComfyUI/output /home/appuser
+
+# Install Comfy Manager
+gosu "${APPUSER_UID}:${APPUSER_GID}" pip install -U comfyui-manager
 
 echo "↳ Launching ComfyUI as UID:GID ${APPUSER_UID}:${APPUSER_GID}"
 exec gosu "${APPUSER_UID}:${APPUSER_GID}" "$@"

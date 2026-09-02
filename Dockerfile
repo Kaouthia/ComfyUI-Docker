@@ -68,4 +68,4 @@ EXPOSE 8188
 
 # Run entrypoint first, then start ComfyUI
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["sh", "-c", "exec ${VENV}/bin/python /app/ComfyUI/main.py --listen 0.0.0.0"]
+CMD ["sh", "-c", "exec ${VENV}/bin/python /app/ComfyUI/main.py --listen 0.0.0.0 --enable-manager"]
