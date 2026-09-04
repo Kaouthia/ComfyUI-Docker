@@ -66,6 +66,9 @@ RUN chmod +x /entrypoint.sh
 # Expose the port that ComfyUI will use (change if needed)
 EXPOSE 8188
 
+# I saw a warning about this ENV var not being set, so I'm setting it.
+ENV COMFYUI_MODEL_PATH=/app/ComfyUI/models
+
 # Run entrypoint first, then start ComfyUI
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["sh", "-c", "exec ${VENV}/bin/python /app/ComfyUI/main.py --listen 0.0.0.0 --enable-manager"]
