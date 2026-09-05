@@ -85,16 +85,6 @@ The first run may take several minutes as it downloads the latest version of Com
 * **Line endings:**
   If you edit `entrypoint.sh` on Windows, ensure it uses **LF** (Unix) line endings to avoid container errors.
 
-* **Custom nodes:**
-  On first running the container, the entrypoint will automatically download several custom nodes including:
-  
-  - ComfyUI-Manager
-  - ComfyUI_essentials
-  - ComfyUI-Crystools
-  - rgthree-comfy
-  - ComfyUI-KJNodes
-  - ComfyUI_UltimateSDUpscale
-
 * **GPU Support:**
   This stack is set up for NVIDIA GPUs. You may need to install [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) for GPU passthrough to work.
 
@@ -107,20 +97,9 @@ The first run may take several minutes as it downloads the latest version of Com
 
 The cleanest way to update ComfyUI is to rebuild the image and container. This will force it to pull down the latest version of ComfyUI, along with the latest versions of the included custom nodes defined in entrypoint.sh and any dependencies.
 
-That being said, you can also update and install custom nodes via the ComfyUI-Manager addon. Do note, however, that any custom nodes installed via ComfyUI-Manager will disappear on recreation of the container.
+That being said, you can also update and install custom nodes via the ComfyUI-Manager addon. 
 
 If you want custom nodes to persist through container recreations, add them to entrypoint.sh so that they're downloaded automatically upon rebuilding and running the container.
-
-```
-declare -A REPOS=(
-  ["ComfyUI-Manager"]="https://github.com/ltdrdata/ComfyUI-Manager.git"
-  ["ComfyUI_essentials"]="https://github.com/cubiq/ComfyUI_essentials.git"
-  ["ComfyUI-Crystools"]="https://github.com/crystian/ComfyUI-Crystools.git"
-  ["rgthree-comfy"]="https://github.com/rgthree/rgthree-comfy.git"
-  ["ComfyUI-KJNodes"]="https://github.com/kijai/ComfyUI-KJNodes.git"
-  ["ComfyUI_UltimateSDUpscale"]="https://github.com/ssitu/ComfyUI_UltimateSDUpscale.git"
-)
-```
 
 ---
 
